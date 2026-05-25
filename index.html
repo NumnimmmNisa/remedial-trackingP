@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Homework Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        pastelPurple: '#D8B4E2',
+                        pastelYellow: '#FFF59D',
+                        bgLight: '#FDFCFE',
+                        darkText: '#4A4A4A'
+                    },
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #FDFCFE; color: #4A4A4A; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .sidebar-link.active { background-color: #FFF59D; color: #4A4A4A; font-weight: 600; border-radius: 0.5rem; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <nav class="bg-pastelPurple text-white w-64 flex-shrink-0 hidden md:flex flex-col shadow-lg">
+        <div class="p-6 text-2xl font-bold flex items-center gap-3">
+            <i class="fa-solid fa-graduation-cap text-pastelYellow"></i> Tracker
+        </div>
+        <div class="flex-1 px-4 space-y-2">
+            <button onclick="nav('dashboard')" id="nav-dashboard" class="sidebar-link active w-full text-left p-3 transition"><i class="fa-solid fa-chart-pie w-6"></i> แดชบอร์ด</button>
+            <button onclick="nav('form')" id="nav-form" class="sidebar-link w-full text-left p-3 transition"><i class="fa-solid fa-user-pen w-6"></i> บันทึกข้อมูล</button>
+            <button onclick="nav('list')" id="nav-list" class="sidebar-link w-full text-left p-3 transition"><i class="fa-solid fa-table-list w-6"></i> รายชื่อที่ต้องตามงาน</button>
+            <button onclick="nav('reports')" id="nav-reports" class="sidebar-link w-full text-left p-3 transition"><i class="fa-solid fa-file-contract w-6"></i> สรุปรายงาน</button>
+        </div>
+    </nav>
+
+    <div class="md:hidden fixed bottom-0 w-full bg-pastelPurple text-white flex justify-around p-3 shadow-lg z-50">
+        <button onclick="nav('dashboard')" class="flex flex-col items-center"><i class="fa-solid fa-chart-pie"></i><span class="text-xs">หน้าแรก</span></button>
+        <button onclick="nav('form')" class="flex flex-col items-center"><i class="fa-solid fa-user-pen"></i><span class="text-xs">บันทึก</span></button>
+        <button onclick="nav('list')" class="flex flex-col items-center"><i class="fa-solid fa-table-list"></i><span class="text-xs">รายชื่อ</span></button>
+        <button onclick="nav('reports')" class="flex flex-col items-center"><i class="fa-solid fa-file-contract"></i><span class="text-xs">รายงาน</span></button>
+    </div>
+
+    <main class="flex-1 flex flex-col overflow-y-auto pb-20 md:pb-0">
+        
+        <header class="bg-white shadow-sm p-4 flex justify-between items-center sticky top-0 z-40">
+            <h1 id="page-title" class="text-xl font-bold text-pastelPurple">ภาพรวมระบบ</h1>
+            <div class="flex items-center gap-3 relative">
+                <button onclick="toggleNotification()" class="relative text-gray-500 hover:text-pastelPurple transition">
+                    <i class="fa-solid fa-bell text-xl"></i>
+                    <span class="absolute -top-1 -right-1 bg-red-400 text-white text-[10px] rounded-full px-1.5">3</span>
+                </button>
+                <div class="w-8 h-8 rounded-full bg-pastelYellow flex items-center justify-center font-bold text-pastelPurple">K</div>
+                <div id="noti-dropdown" class="hidden absolute top-8 right-0 bg-white border shadow-lg rounded-lg w-64 p-3 z-50">
+                    <p class="text-sm font-bold border-b pb-2 mb-2">แจ้งเตือน: ยังไม่ส่งงาน</p>
+                    <p class="text-xs text-red-500 py-1">• ด.ช.สมชาย (คณิตศาสตร์)</p>
+                    <p class="text-xs text-red-500 py-1">• ด.ญ.สมหญิง (ภาษาไทย)</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="p-4 md:p-6">
+            <section id="dashboard" class="page active space-y-6">
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-green-300">
+                        <p class="text-xs text-gray-500">มาเรียน</p>
+                        <h3 class="text-2xl font-bold">120</h3>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-red-300">
+                        <p class="text-xs text-gray-500">ไม่มาเรียน</p>
+                        <h3 class="text-2xl font-bold">5</h3>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-yellow-300">
+                        <p class="text-xs text-gray-500">ต้องส่งงาน (มา)</p>
+                        <h3 class="text-2xl font-bold">12</h3>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-orange-300">
+                        <p class="text-xs text-gray-500">ต้องส่งงาน (ไม่มา)</p>
+                        <h3 class="text-2xl font-bold">8</h3>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-300">
+                        <p class="text-xs text-gray-500">ส่งงานแล้ว</p>
+                        <h3 class="text-2xl font-bold text-blue-500">15</h3>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-red-500">
+                        <p class="text-xs text-gray-500">ยังไม่ได้ส่งงาน</p>
+                        <h3 class="text-2xl font-bold text-red-500">5</h3>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-4 rounded-xl shadow-sm">
+                        <h4 class="font-bold mb-4">กราฟแสดงสถานะการแก้ไข</h4>
+                        <canvas id="statusChart" height="200"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section id="form" class="page">
+                <div class="bg-white p-6 rounded-xl shadow-sm max-w-4xl mx-auto border-t-4 border-pastelPurple">
+                    <h3 class="text-lg font-bold mb-4">บันทึกข้อมูลนักเรียน (ซ่อมเสริม/ตามงาน)</h3>
+                    <form id="studentForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm mb-1">ชื่อ-นามสกุล</label>
+                            <input type="text" class="w-full border rounded-lg p-2 focus:ring-pastelPurple focus:border-pastelPurple outline-none" required>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-sm mb-1">ชั้น / ห้อง</label>
+                                <input type="text" placeholder="ป.1/1" class="w-full border rounded-lg p-2 outline-none" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm mb-1">เลขที่</label>
+                                <input type="number" class="w-full border rounded-lg p-2 outline-none" required>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">รายวิชา / งานค้าง</label>
+                            <input type="text" class="w-full border rounded-lg p-2 outline-none" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">ครูผู้สอน</label>
+                            <input type="text" class="w-full border rounded-lg p-2 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">สถานะการเข้าเรียน</label>
+                            <select class="w-full border rounded-lg p-2 outline-none">
+                                <option>มาเรียน</option>
+                                <option>ขาดเรียน</option>
+                                <option>ลา</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">สถานะการแก้ไข</label>
+                            <select class="w-full border rounded-lg p-2 outline-none">
+                                <option value="ยังไม่ได้ส่ง">ยังไม่ได้ส่งงาน</option>
+                                <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
+                                <option value="ส่งงานแล้ว">ส่งงานแล้ว</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">สาเหตุที่ต้องตามงาน</label>
+                            <input type="text" class="w-full border rounded-lg p-2 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">วันที่นัดส่งงาน</label>
+                            <input type="date" class="w-full border rounded-lg p-2 outline-none">
+                        </div>
+                        
+                        <div class="md:col-span-2 flex gap-3 mt-4">
+                            <button type="submit" class="bg-pastelPurple text-white px-6 py-2 rounded-lg hover:opacity-90 shadow-sm"><i class="fa-solid fa-save"></i> บันทึกข้อมูล</button>
+                            <button type="button" class="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg hover:bg-gray-300">ล้างค่า</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <section id="list" class="page space-y-4">
+                <div class="bg-white p-4 rounded-xl shadow-sm flex flex-col md:flex-row gap-3 justify-between items-center">
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <input type="text" id="searchInput" placeholder="ค้นหาชื่อนักเรียน..." class="border rounded-lg p-2 outline-none w-full md:w-64">
+                    </div>
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <select class="border rounded-lg p-2 outline-none text-sm">
+                            <option value="">ทุกระดับชั้น</option>
+                            <option value="ป.1">ป.1</option>
+                            <option value="ป.2">ป.2</option>
+                        </select>
+                        <select class="border rounded-lg p-2 outline-none text-sm">
+                            <option value="">ทุกสถานะแก้ไข</option>
+                            <option value="ยังไม่ได้ส่ง">ยังไม่ได้ส่งงาน</option>
+                            <option value="ส่งงานแล้ว">ส่งงานแล้ว</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-pastelPurple text-white text-sm">
+                                <th class="p-3">ชื่อ-นามสกุล</th>
+                                <th class="p-3">ชั้น</th>
+                                <th class="p-3">เลขที่</th>
+                                <th class="p-3">วิชา/งาน</th>
+                                <th class="p-3">สถานะ</th>
+                                <th class="p-3">วันนัดส่ง</th>
+                                <th class="p-3">การแก้ไข</th>
+                                <th class="p-3 text-center">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentTableBody" class="text-sm">
+                            </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="reports" class="page space-y-6">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-lg font-bold">รายงานสรุปผล</h3>
+                    <div class="flex gap-2">
+                        <button onclick="exportExcel()" class="bg-green-500 text-white px-4 py-2 rounded-lg text-sm hover:opacity-90"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+                        <button onclick="window.print()" class="bg-gray-600 text-white px-4 py-2 rounded-lg text-sm hover:opacity-90"><i class="fa-solid fa-print"></i> พิมพ์</button>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-4 rounded-xl shadow-sm">
+                        <h4 class="font-bold mb-4">สถิติการมาเรียนและการค้างงาน (รายสัปดาห์)</h4>
+                        <canvas id="reportChart" height="200"></canvas>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm">
+                        <h4 class="font-bold mb-4">ตารางสรุปแบบย่อ</h4>
+                        <table class="w-full text-sm text-left">
+                            <tr class="border-b"><th class="py-2">นักเรียนทั้งหมด</th><td class="text-right">125</td></tr>
+                            <tr class="border-b"><th class="py-2">มาเรียนวันนี้</th><td class="text-right text-green-500">120</td></tr>
+                            <tr class="border-b"><th class="py-2">ขาด/ลา วันนี้</th><td class="text-right text-red-500">5</td></tr>
+                            <tr class="border-b"><th class="py-2">นักเรียนที่ค้างงาน (สะสม)</th><td class="text-right">20</td></tr>
+                            <tr><th class="py-2">แก้ไขเสร็จสิ้นแล้ว</th><td class="text-right text-blue-500">15</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="toast" class="fixed bottom-5 right-5 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        บันทึกข้อมูลสำเร็จ!
+    </div>
+
+    <script>
+        // Mock Data
+        const students = [
+            { id: 1, name: 'ด.ช.สมชาย ใจดี', class: 'ป.1/1', no: 5, subject: 'คณิตศาสตร์ (แบบฝึกหัดหน้า 12)', status: 'ขาดเรียน', date: '2023-11-15', resolve: 'ยังไม่ได้ส่ง' },
+            { id: 2, name: 'ด.ญ.สมหญิง น่ารัก', class: 'ป.2/3', no: 12, subject: 'ภาษาไทย (คัดลายมือ)', status: 'มาเรียน', date: '2023-11-14', resolve: 'ส่งงานแล้ว' },
+            { id: 3, name: 'ด.ช.มานะ ขยัน', class: 'ป.1/2', no: 8, subject: 'วิทยาศาสตร์ (วาดรูป)', status: 'ลา', date: '2023-11-16', resolve: 'กำลังดำเนินการ' },
+        ];
+
+        // Navigation Logic
+        const pageTitles = {
+            'dashboard': 'ภาพรวมระบบ (Dashboard)',
+            'form': 'บันทึกข้อมูลนักเรียน',
+            'list': 'รายชื่อนักเรียนที่ต้องตามงาน',
+            'reports': 'สรุปรายงาน (Reports)'
+        };
+
+        function nav(pageId) {
+            document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(pageId).classList.add('active');
+            if(document.getElementById('nav-' + pageId)) {
+                document.getElementById('nav-' + pageId).classList.add('active');
+            }
+            document.getElementById('page-title').innerText = pageTitles[pageId];
+        }
+
+        // Notification Toggle
+        function toggleNotification() {
+            const noti = document.getElementById('noti-dropdown');
+            noti.classList.toggle('hidden');
+        }
+
+        // Render Table
+        function renderTable() {
+            const tbody = document.getElementById('studentTableBody');
+            tbody.innerHTML = '';
+            students.forEach(s => {
+                let badgeColor = s.resolve === 'ส่งงานแล้ว' ? 'bg-green-100 text-green-700' : 
+                                 s.resolve === 'กำลังดำเนินการ' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700';
+                
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="p-3">${s.name}</td>
+                        <td class="p-3">${s.class}</td>
+                        <td class="p-3">${s.no}</td>
+                        <td class="p-3">${s.subject}</td>
+                        <td class="p-3">${s.status}</td>
+                        <td class="p-3">${s.date}</td>
+                        <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-semibold ${badgeColor}">${s.resolve}</span></td>
+                        <td class="p-3 text-center">
+                            <button class="text-blue-500 hover:text-blue-700 mx-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button class="text-red-500 hover:text-red-700 mx-1"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Form Submit handler
+        document.getElementById('studentForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            // Show Toast
+            const toast = document.getElementById('toast');
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                this.reset();
+            }, 3000);
+        });
+
+        // Initialize Charts
+        function initCharts() {
+            // Doughnut Chart for Status
+            new Chart(document.getElementById('statusChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['ยังไม่ได้ส่ง', 'กำลังดำเนินการ', 'ส่งงานแล้ว'],
+                    datasets: [{
+                        data: [5, 5, 15],
+                        backgroundColor: ['#FCA5A5', '#FDE047', '#86EFAC']
+                    }]
+                }
+            });
+
+            // Bar Chart for Reports
+            new Chart(document.getElementById('reportChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์'],
+                    datasets: [
+                        { label: 'มาเรียน', data: [120, 118, 122, 125, 120], backgroundColor: '#D8B4E2' },
+                        { label: 'ขาด/ลา', data: [5, 7, 3, 0, 5], backgroundColor: '#FFF59D' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // Export Excel using SheetJS
+        function exportExcel() {
+            const ws = XLSX.utils.json_to_sheet(students);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Students");
+            XLSX.writeFile(wb, "Homework_Tracker_Report.xlsx");
+        }
+
+        // On Load
+        window.onload = () => {
+            renderTable();
+            initCharts();
+        };
+    </script>
+</body>
+</html>
